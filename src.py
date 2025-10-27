@@ -42,13 +42,13 @@ def calcular_custo_dia(estoque, demanda, custo_unitario, custo_falta):
         return falta * custo_falta
 
 
-def calcular_custo_recursivo(dia, estoque_atual, demandas, custo_unitario, custo_falta, dias_totais):
+def calcular_custo_recursivo(dia, estoque_atual, demandas, custo_unitario, custo_falta, dias_totais, max_reposicao=500):
     """
     VERSÃO RECURSIVA COM MEMOIZAÇÃO (Top-Down)
 
     Calcula o custo mínimo a partir de um dia específico.
     Estado: (dia, estoque_atual)
-    Decisão: quanto repor (0 a 100 unidades)
+    Decisão: quanto repor (0 a max_reposicao unidades)
     """
     # Caso base: último dia
     if dia >= dias_totais:
@@ -62,8 +62,12 @@ def calcular_custo_recursivo(dia, estoque_atual, demandas, custo_unitario, custo
     demanda_dia = demandas[dia]
     custo_minimo = float('inf')
 
-    # Testa diferentes quantidades de reposição (0 a 100 unidades)
-    for reposicao in range(0, 101, 5):  # Incrementos de 5 para simplificar
+    # Calcula demandas futuras para definir limite inteligente de reposição
+    demanda_restante = sum(demandas[dia:])
+    limite_reposicao = min(max_reposicao, max(101, demanda_restante - estoque_atual + 50))
+
+    # Testa diferentes quantidades de reposição
+    for reposicao in range(0, limite_reposicao, 5):  # Incrementos de 5 para simplificar
         # Custo de comprar
         custo_compra = reposicao * custo_unitario
 
@@ -95,7 +99,9 @@ def calcular_custo_iterativo(estoque_inicial, demandas, custo_unitario, custo_fa
     Constrói a tabela de custos do último dia para o primeiro.
     """
     dias_totais = len(demandas)
-    max_estoque = 200  # Limite máximo de estoque considerado
+    # Calcula limite de estoque baseado na demanda máxima + margem
+    demanda_maxima = max(demandas)
+    max_estoque = max(500, estoque_inicial + demanda_maxima + 100)  # Margem de segurança
 
     # Tabela DP: dp[dia][estoque] = custo mínimo
     dp = [[float('inf')] * (max_estoque + 1) for _ in range(dias_totais + 1)]
@@ -111,8 +117,12 @@ def calcular_custo_iterativo(estoque_inicial, demandas, custo_unitario, custo_fa
         for estoque_atual in range(max_estoque + 1):
             custo_minimo = float('inf')
 
+            # Calcula demandas futuras para definir limite inteligente
+            demanda_restante = sum(demandas[dia:])
+            limite_reposicao = min(500, max(101, demanda_restante - estoque_atual + 50))
+
             # Testa diferentes reposições
-            for reposicao in range(0, min(101, max_estoque - estoque_atual + 1), 5):
+            for reposicao in range(0, min(limite_reposicao, max_estoque - estoque_atual + 1), 5):
                 custo_compra = reposicao * custo_unitario
                 novo_estoque = estoque_atual + reposicao
 
@@ -210,6 +220,11 @@ def main():
     print(f"Custo unitário: R$ {custo_unitario:.2f}")
     print(f"Custo de falta: R$ {custo_falta:.2f} (penalização por desabastecimento)")
 
+    # Aviso para demandas extremas
+    if demanda_maxima > estoque_atual * 1.5:
+        print(f"\n⚠ ATENÇÃO: Demanda máxima ({demanda_maxima}) é muito maior que estoque inicial ({estoque_atual})")
+        print(f"  Isso pode exigir reposições maiores e aumentar tempo de processamento.")
+
     # Limpa memoização para nova execução
     memo.clear()
 
@@ -217,7 +232,10 @@ def main():
     print("\n" + "-" * 60)
     print("MÉTODO 1: Recursão com Memoização (Top-Down)")
     print("-" * 60)
-    custo_recursivo = calcular_custo_recursivo(0, estoque_atual, demandas, custo_unitario, custo_falta, len(demandas))
+
+    # Calcula limite máximo de reposição baseado na demanda
+    max_reposicao = max(500, int(demanda_total * 1.5))
+    custo_recursivo = calcular_custo_recursivo(0, estoque_atual, demandas, custo_unitario, custo_falta, len(demandas), max_reposicao)
     print(f"Custo mínimo calculado: R$ {custo_recursivo:.2f}")
     print(f"Estados calculados (memoizados): {len(memo)}")
 
